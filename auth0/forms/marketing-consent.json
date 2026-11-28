@@ -1,0 +1,40 @@
+{
+  "languages": { "primary": "en" },
+  "start": { "next_node": "consent_step", "coordinates": { "x": 0, "y": 0 } },
+  "nodes": [
+    {
+      "id": "consent_step",
+      "type": "STEP",
+      "alias": "Marketing preferences",
+      "coordinates": { "x": 500, "y": 0 },
+      "config": {
+        "components": [
+          {
+            "id": "intro",
+            "category": "BLOCK",
+            "type": "RICH_TEXT",
+            "config": {
+              "content": "<h2>Make Pizza 42 yours</h2><p>May we use your Pizza 42 profile to personalize your menu and send you offers?</p>"
+            }
+          },
+          {
+            "id": "marketing_consent",
+            "category": "FIELD",
+            "type": "BOOLEAN",
+            "label": "Yes, personalize my menu and send me offers",
+            "required": false,
+            "config": { "default_value": false }
+          },
+          {
+            "id": "continue",
+            "category": "BLOCK",
+            "type": "NEXT_BUTTON",
+            "config": { "text": "Continue" }
+          }
+        ],
+        "next_node": "$ending"
+      }
+    }
+  ],
+  "ending": { "resume_flow": true, "coordinates": { "x": 1000, "y": 0 } }
+}

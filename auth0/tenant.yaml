@@ -1,0 +1,122 @@
+# Declarative Auth0 configuration for Pizza 42 (auth0-deploy-cli).
+# Intended for a fresh trial tenant: `triggers` REPLACES existing post-login bindings.
+
+tenant:
+  # "Customize MFA Factors using Actions" - required by the step-up Action.
+  customize_mfa_in_postlogin_action: true
+
+# Passkeys need New Universal Login with identifier-first.
+prompts:
+  universal_login_experience: new
+  identifier_first: true
+
+clients:
+  - name: Pizza 42 SPA
+    app_type: spa
+    is_first_party: true
+    oidc_conformant: true
+    token_endpoint_auth_method: none
+    grant_types: [authorization_code, refresh_token]
+    callbacks: ['http://localhost:5173', 'https://pi-b79e38287d0442af9040065880f2eeac.ecs.us-east-1.on.aws']
+    allowed_logout_urls: ['http://localhost:5173', 'https://pi-b79e38287d0442af9040065880f2eeac.ecs.us-east-1.on.aws']
+    web_origins: ['http://localhost:5173', 'https://pi-b79e38287d0442af9040065880f2eeac.ecs.us-east-1.on.aws']
+    jwt_configuration:
+      alg: RS256
+    refresh_token:
+      rotation_type: rotating
+      expiration_type: expiring
+      leeway: 0
+      token_lifetime: 2592000
+      idle_token_lifetime: 1296000
+      infinite_token_lifetime: false
+      infinite_idle_token_lifetime: false
+
+resourceServers:
+  - name: Pizza 42 Orders API
+    identifier: https://api.pizza42.com
+    signing_alg: RS256
+    token_lifetime: 900
+    allow_offline_access: true
+    skip_consent_for_verifiable_first_party_clients: true
+    subject_type_authorization:
+      user:
+        policy: allow_all
+      client:
+        policy: deny_all
+    scopes:
+      - { value: 'read:orders', description: Read your orders }
+      - { value: 'write:orders', description: Place orders }
+      - { value: 'read:profile', description: Read your delivery profile }
+      - { value: 'write:profile', description: Change your delivery profile }
+
+databases:
+  - name: pizza42-customers
+    strategy: auth0
+    enabled_clients: [Pizza 42 SPA]
+    options:
+      disable_signup: false
+      requires_username: false
+      brute_force_protection: true
+      passwordPolicy: good
+      authentication_methods:
+        passkey: { enabled: true }
+        password: { enabled: true }
+      passkey_options:
+        challenge_ui: both
+        progressive_enrollment_enabled: true
+        local_enrollment_enabled: true
+
+# No client_id/secret: Auth0 developer keys. Use your own Google keys in production.
+connections:
+  - name: google-oauth2
+    strategy: google-oauth2
+    enabled_clients: [Pizza 42 SPA]
+    options:
+      email: true
+      profile: true
+
+# Shown once by the "Marketing Consent" Action (progressive profiling).
+forms:
+  - name: Pizza 42 Marketing Consent
+    body: ./forms/marketing-consent.json
+
+# MFA policy "Never": the step-up Action alone decides when to challenge.
+guardianPolicies:
+  policies: []
+guardianFactors:
+  - { name: otp, enabled: true }
+  - { name: webauthn-roaming, enabled: true }
+
+actions:
+  - name: Pizza 42 Step-up MFA
+    code: ./actions/step-up-mfa.js
+    runtime: node22
+    deployed: true
+    dependencies: []
+    secrets: []
+    supported_triggers: [{ id: post-login, version: v3 }]
+  - name: Pizza 42 Marketing Consent
+    code: ./actions/marketing-consent.js
+    runtime: node22
+    deployed: true
+    dependencies: []
+    # The form's id exists only after the first deploy: set CONSENT_FORM_ID in
+    # auth0/config.json (AUTH0_KEYWORD_REPLACE_MAPPINGS) and deploy again.
+    secrets:
+      - { name: CONSENT_FORM_ID, value: '##CONSENT_FORM_ID##' }
+    supported_triggers: [{ id: post-login, version: v3 }]
+  # No "secrets" key: optional CDP_URL / CDP_API_KEY are managed in the Dashboard
+  # and survive redeploys.
+  - name: Pizza 42 Token Enrichment
+    code: ./actions/token-enrichment.js
+    runtime: node22
+    deployed: true
+    dependencies: []
+    supported_triggers: [{ id: post-login, version: v3 }]
+
+# Order matters: step-up and consent must complete before tokens are built.
+triggers:
+  post-login:
+    - { action_name: Pizza 42 Step-up MFA, display_name: Pizza 42 Step-up MFA }
+    - { action_name: Pizza 42 Marketing Consent, display_name: Pizza 42 Marketing Consent }
+    - { action_name: Pizza 42 Token Enrichment, display_name: Pizza 42 Token Enrichment }

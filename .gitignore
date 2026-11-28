@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+auth0/config.json
+/tmp/
+*.log
+.DS_Store
+/express-container.json

@@ -1,0 +1,15 @@
+# Keep secrets, local installs and build output out of the build context.
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
+auth0/config.json
+tmp
+.git
+.vscode
+.idea
+*.log
+.DS_Store
+Dockerfile
+.dockerignore

@@ -1,0 +1,14 @@
+{
+  "name": "pizza42",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.9" },
+  "workspaces": ["client", "server"],
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c yellow,cyan \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w client",
+    "test": "npm test -w server && node --test \"auth0/test/*.test.js\"",
+    "auth0:deploy": "npx --yes auth0-deploy-cli@9.4.0 import --config_file auth0/config.json --input_file auth0/tenant.yaml"
+  },
+  "devDependencies": { "concurrently": "10.0.7" }
+}
