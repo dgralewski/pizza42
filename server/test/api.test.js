@@ -227,6 +227,7 @@ test('serves the SPA with a popup-safe COOP and an Auth0-aware CSP', async () =>
   writeFileSync(`${dir}/index.html`, '<div id="root"></div>');
   mkdirSync(`${dir}/assets`);
   writeFileSync(`${dir}/assets/app-abc123.js`, 'console.log(1)');
+  writeFileSync(`${dir}/pizza42-logo.png`, 'png');
   const app = createApp({
     auth: { issuer: ISSUER, jwksUri: `http://localhost:${jwks.address().port}/`, audience: AUDIENCE },
     staticDir: dir,
@@ -249,9 +250,25 @@ test('serves the SPA with a popup-safe COOP and an Auth0-aware CSP', async () =>
     const asset = await fetch(url('/assets/app-abc123.js'));
     assert.match(asset.headers.get('cache-control'), /immutable/);
 
+    // CORP: public files may be embedded elsewhere (e.g. the logo on Auth0's login page)...
+    assert.equal(page.headers.get('cross-origin-resource-policy'), 'same-origin');
+    assert.equal(asset.headers.get('cross-origin-resource-policy'), 'cross-origin');
+    const logo = await fetch(url('/pizza42-logo.png'));
+    assert.equal(logo.status, 200);
+    assert.equal(logo.headers.get('cross-origin-resource-policy'), 'cross-origin');
+    // ...a stable URL must not be cached as immutable...
+    assert.doesNotMatch(logo.headers.get('cache-control'), /immutable/);
+    // ...and index.html, even requested directly, stays same-origin and uncached.
+    const index = await fetch(url('/index.html'));
+    assert.equal(index.headers.get('cross-origin-resource-policy'), 'same-origin');
+    assert.equal(index.headers.get('cache-control'), 'no-cache');
+
     const api = await fetch(url('/api/nope'));
     assert.equal(api.status, 401); // API paths never fall through to index.html
-    assert.equal((await fetch(url('/api/menu'))).status, 200);
+    assert.equal(api.headers.get('cross-origin-resource-policy'), 'same-origin');
+    const menu = await fetch(url('/api/menu'));
+    assert.equal(menu.status, 200);
+    assert.equal(menu.headers.get('cross-origin-resource-policy'), 'same-origin');
   } finally {
     server.close();
     server.closeAllConnections();

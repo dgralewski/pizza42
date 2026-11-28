@@ -101,8 +101,28 @@ export function createApp({
   app.use('/api', (req, res, next) => next(new ApiError(404, 'not_found', 'Not found')));
 
   if (staticDir) {
-    // Hashed assets can be cached for a long time; index.html must always be fresh.
-    app.use(express.static(staticDir, { index: false, maxAge: '1y', immutable: true }));
+    // Public files (images, JS, CSS) may be embedded by other sites, e.g. the logo on
+    // Auth0's login page. Helmet's default CORP "same-origin" would block that, so these
+    // get "cross-origin". The API and index.html keep "same-origin".
+    const staticHeaders = (res, filePath) => {
+      if (path.basename(filePath) === 'index.html') {
+        res.set('Cache-Control', 'no-cache');
+        return;
+      }
+      res.set('Cross-Origin-Resource-Policy', 'cross-origin');
+    };
+    // Vite's hashed files never change under the same name: cache them for a year.
+    app.use(
+      '/assets',
+      express.static(path.join(staticDir, 'assets'), {
+        index: false,
+        maxAge: '1y',
+        immutable: true,
+        setHeaders: staticHeaders,
+      }),
+    );
+    // Stable URLs from client/public (e.g. /pizza42-logo.png) can change: short cache.
+    app.use(express.static(staticDir, { index: false, maxAge: '1h', setHeaders: staticHeaders }));
     app.get('/{*path}', (req, res) => {
       res.set('Cache-Control', 'no-cache').sendFile(path.join(staticDir, 'index.html'));
     });

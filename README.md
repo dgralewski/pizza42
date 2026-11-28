@@ -6,7 +6,12 @@ React SPA + Node.js (Express) API, secured with Auth0.
 client/   React 19 + Vite + @auth0/auth0-react
 server/   Express 5 + express-oauth2-jwt-bearer
 auth0/    Actions and tenant configuration as code (auth0-deploy-cli)
+docs/     Architecture and authentication flow diagrams
 ```
+
+**Architecture and flows:** [docs/architecture.md](docs/architecture.md) has a component diagram and
+sequence diagrams for sign-up and login, API calls, the email verification gate, step-up MFA, token
+refresh and logout.
 
 ## Requirements map
 
@@ -21,6 +26,9 @@ auth0/    Actions and tenant configuration as code (auth0-deploy-cli)
 | 7 | Architectural integrity | Auth0 stores only `app_metadata.pizza42_customer_id`. Orders live in the app's store, keyed by it. The claim is shown in "Your account" | [token-enrichment.js](auth0/actions/token-enrichment.js), [store.js](server/src/store.js) |
 
 ## Step-up flow
+
+A summary; the detailed version with challenge, enrollment and the retry is in
+[docs/architecture.md](docs/architecture.md#5-step-up-mfa-for-sensitive-actions).
 
 ```mermaid
 sequenceDiagram
@@ -224,6 +232,11 @@ After the service is created, add the HTTPS URL that ECS shows for it to
 **Pizza 42 SPA**'s Allowed Callback, Logout and Web Origin URLs in Auth0, and to `callbacks`,
 `allowed_logout_urls` and `web_origins` in [tenant.yaml](auth0/tenant.yaml). No rebuild is needed: the app
 uses its own origin as the redirect URL.
+
+**Logo on Auth0's login page (optional):** the image serves the logo at a stable URL,
+`https://<your-service-url>/pizza42-logo.png`. Set it in Auth0 under **Branding > Universal Login > Logo
+URL**. Public files (`/pizza42-logo.png`, `/assets/*`) send `Cross-Origin-Resource-Policy: cross-origin`
+so other sites such as the Auth0 login page can display them; the API and `index.html` keep `same-origin`.
 
 What the image already handles for running behind the load balancer:
 
